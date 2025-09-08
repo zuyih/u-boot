@@ -914,6 +914,9 @@ ifeq ($(CONFIG_ARCH_SUNXI)$(CONFIG_SPL),yy)
 ALL-y += u-boot-sunxi-with-spl.bin
 endif
 
+# Build a combined boot0 + u-boot image for a527/a733
+ALL-y += u-boot-sunxi-with-boot0.bin
+
 # enable combined SPL/u-boot/dtb rules for tegra
 ifeq ($(CONFIG_TEGRA)$(CONFIG_SPL),yy)
 ALL-y += u-boot-tegra.bin u-boot-nodtb-tegra.bin
@@ -1359,6 +1362,22 @@ u-boot-sunxi-with-spl.bin: spl/sunxi-spl.bin u-boot.itb FORCE
 	$(call if_changed,cat)
 endif
 endif
+
+u-boot-sunxi-with-boot0.bin: SUNXI_CHIP = $(shell echo $(CONFIG_DEFAULT_DEVICE_TREE) | cut -d "-" -f 2)
+u-boot-sunxi-with-boot0.bin: SUNXI_BOARD = $(shell echo $(CONFIG_DEFAULT_DEVICE_TREE) | cut -d "-" -f 3,4 | sed 's/-/_/')
+u-boot-sunxi-with-boot0.bin: u-boot-$(CONFIG_SYS_CONFIG_NAME).bin
+	cp device-$(SUNXI_CHIP)/bin/bl31.bin device-$(SUNXI_CHIP)/bin/scp.bin device-$(SUNXI_CHIP)/$(SUNXI_BOARD)/sys_config.fex device-$(SUNXI_CHIP)/$(SUNXI_BOARD)/boot_package.cfg .
+	packtools/openssl/dragonsecboot -pack boot_package.cfg
+	unix2dos -n sys_config.fex sys_config.fex
+	packtools/mod_update/script sys_config.fex
+	cp device-$(SUNXI_CHIP)/bin/boot0_sdcard_$(CONFIG_SYS_CONFIG_NAME).bin boot0_sdcard.bin
+	packtools/mod_update/update_boot0 boot0_sdcard.bin sys_config.bin SDMMC_CARD
+	ln -sf bl31.bin monitor.fex
+	LICHEE_OUT_DIR=$(shell LICHEE_CHIP_CONFIG_DIR=device-$(SUNXI_CHIP) LICHEE_TOOLS_DIR=packtools LICHEE_CHIP=$(CONFIG_SYS_CONFIG_NAME) LICHEE_IC=$(SUNXI_CHIP) awbs/awbs)/out packtools/mod_update/update_chip boot0_sdcard.bin
+	truncate -s 16256K u-boot-sunxi-with-boot0.bin
+	dd conv=notrunc,fsync if=boot0_sdcard.bin of=u-boot-sunxi-with-boot0.bin bs=512
+	dd conv=notrunc,fsync if=boot_package.fex of=u-boot-sunxi-with-boot0.bin bs=512 seek=24320
+	rm -f bl31.bin monitor.fex scp.bin sys_config.* boot_package.cfg boot0_sdcard.bin boot_package.fex
 
 ifneq ($(CONFIG_TEGRA),)
 ifneq ($(CONFIG_BINMAN),)
