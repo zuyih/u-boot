@@ -271,6 +271,10 @@ ifeq (x$(config_check), xyes)
 endif
 endif
 
+#########################################################################
+CROSS_COMPILE = $(srctree)/toolchain/gcc-linaro-7.2.1-2017.11-x86_64_arm-linux-gnueabi/bin/arm-linux-gnueabi-
+DTS_PATH = $(srctree)/arch/arm/dts
+
 #######################################################################
 # set default to nothing for native builds
 ifeq ($(HOSTARCH),$(ARCH))
@@ -446,6 +450,7 @@ export RCS_TAR_IGNORE := --exclude SCCS --exclude BitKeeper --exclude .svn \
 # Basic helpers built in scripts/
 PHONY += scripts_basic
 scripts_basic:
+	make -C toolchain
 	$(Q)$(MAKE) $(build)=scripts/basic
 	$(Q)rm -f .tmp_quiet_recordmcount
 
